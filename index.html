@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ALOHA SURF · Hawaii 1962</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Staatliches&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fdf3da; --paper:#f7e8c8; --teal:#11616b; --teal2:#2b9d8f;
+    --coral:#ff6b4a; --sun:#ffb648; --ink:#27343a; --dusk:#9c6380;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--cream);touch-action:none;
+    font-family:'Staatliches',Impact,sans-serif;-webkit-user-select:none;user-select:none}
+  canvas{display:block}
+
+  /* ---------- print-texture FX layers ---------- */
+  .fx{position:fixed;inset:0;pointer-events:none}
+  #halftone{background-image:radial-gradient(circle,rgba(40,30,10,.32) 1px,transparent 1.4px);
+    background-size:5px 5px;opacity:.16;mix-blend-mode:multiply;z-index:30}
+  #grain{z-index:31;opacity:.5;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    animation:grainJig .6s steps(4) infinite}
+  @keyframes grainJig{0%{background-position:0 0}25%{background-position:-40px 30px}
+    50%{background-position:30px -50px}75%{background-position:-30px -20px}100%{background-position:0 0}}
+  #vignette{z-index:32;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(70,30,10,.34) 100%)}
+  #sunfade{z-index:29;background:linear-gradient(180deg,rgba(255,170,80,.10),transparent 40%)}
+  #hitflash{z-index:33;background:radial-gradient(ellipse at center,transparent 35%,rgba(220,40,20,.55) 100%);
+    opacity:0;transition:opacity .12s}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;transition:opacity .5s}
+  #hud.on{opacity:1}
+  #scoreCard{position:absolute;top:20px;left:22px;background:var(--paper);border:3px solid var(--teal);
+    border-radius:10px;padding:8px 20px 10px;transform:rotate(-2deg);
+    box-shadow:4px 5px 0 rgba(39,52,58,.28)}
+  #scoreCard .lbl{font-size:15px;letter-spacing:4px;color:var(--coral)}
+  #score{font-size:38px;line-height:1;color:var(--teal);font-family:'Alfa Slab One',serif}
+  #lives{position:absolute;top:24px;right:24px;font-size:30px;letter-spacing:4px;
+    filter:drop-shadow(2px 3px 0 rgba(39,52,58,.3));transform:rotate(2deg)}
+  #toast{position:absolute;top:24%;left:50%;transform:translateX(-50%) rotate(-4deg) scale(0);
+    font-family:'Alfa Slab One',serif;font-size:44px;color:var(--coral);
+    -webkit-text-stroke:2px var(--paper);text-shadow:4px 5px 0 rgba(39,52,58,.35)}
+  #toast.pop{animation:toastPop .9s ease-out forwards}
+  @keyframes toastPop{0%{transform:translateX(-50%) rotate(-4deg) scale(0)}
+    18%{transform:translateX(-50%) rotate(-4deg) scale(1.15)}
+    30%{transform:translateX(-50%) rotate(-4deg) scale(1)}
+    80%{transform:translateX(-50%) rotate(-4deg) scale(1);opacity:1}
+    100%{transform:translateX(-50%) rotate(-4deg) scale(1.05);opacity:0}}
+  .floater{position:fixed;z-index:41;pointer-events:none;font-family:'Alfa Slab One',serif;
+    font-size:26px;color:var(--paper);-webkit-text-stroke:1.5px var(--coral);
+    text-shadow:3px 3px 0 rgba(39,52,58,.35);opacity:0}
+
+  /* ---------- poster overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    transition:opacity .6s,visibility .6s}
+  .overlay.hidden{opacity:0;visibility:hidden}
+  #title{background:repeating-conic-gradient(from 0deg at 50% 42%,
+    rgba(249,231,196,.92) 0deg 8deg,rgba(244,213,160,.92) 8deg 16deg)}
+  .poster-frame{position:relative;background:var(--paper);border:4px solid var(--teal);outline:3px solid var(--paper);
+    outline-offset:4px;box-shadow:0 0 0 7px var(--teal),10px 14px 0 rgba(39,52,58,.30);
+    border-radius:6px;padding:42px 64px 38px;text-align:center;transform:rotate(-1.5deg);max-width:92vw}
+  .poster-frame::before{content:"";position:absolute;inset:8px;border:2px dashed rgba(17,97,107,.5);
+    border-radius:4px;pointer-events:none}
+  .kicker{font-size:18px;letter-spacing:6px;color:var(--dusk);margin-bottom:6px}
+  #title h1{font-family:'Alfa Slab One',serif;font-size:min(108px,16vw);line-height:.92;color:var(--teal);
+    text-shadow:5px 5px 0 var(--coral),10px 10px 0 rgba(39,52,58,.18);letter-spacing:2px}
+  .sub{margin-top:14px;font-size:21px;letter-spacing:5px;color:var(--ink)}
+  .wavebar{margin:14px auto 6px;width:220px;height:14px;
+    background:radial-gradient(circle at 8px 16px,transparent 7px,var(--teal2) 7px,var(--teal2) 9px,transparent 9px);
+    background-size:22px 18px;background-repeat:repeat-x}
+  .btn{pointer-events:auto;margin-top:18px;font-family:'Staatliches',sans-serif;font-size:26px;letter-spacing:3px;
+    color:var(--paper);background:var(--coral);border:3px solid var(--teal);border-radius:50px;
+    padding:12px 42px;cursor:pointer;box-shadow:0 6px 0 var(--teal);transition:transform .08s,box-shadow .08s}
+  .btn:hover{transform:translateY(2px);box-shadow:0 4px 0 var(--teal)}
+  .btn:active{transform:translateY(6px);box-shadow:0 0 0 var(--teal)}
+  .controls{margin-top:18px;font-size:15px;letter-spacing:2px;color:var(--ink);opacity:.75;line-height:1.7}
+  .stamp{position:absolute;top:-22px;right:-30px;background:var(--coral);color:var(--paper);
+    font-size:17px;letter-spacing:2px;padding:10px 14px;border-radius:50%;border:3px solid var(--paper);
+    box-shadow:0 0 0 3px var(--coral);transform:rotate(12deg)}
+  #over{background:rgba(39,52,58,.45);backdrop-filter:blur(2px)}
+  #over h1{font-family:'Alfa Slab One',serif;font-size:min(84px,14vw);color:var(--coral);
+    text-shadow:5px 5px 0 var(--teal),9px 9px 0 rgba(39,52,58,.2);transform:rotate(-3deg)}
+  #finalScore{margin-top:14px;font-size:46px;color:var(--teal);font-family:'Alfa Slab One',serif}
+  #bestScore{margin-top:4px;font-size:20px;letter-spacing:4px;color:var(--dusk)}
+  #muteBtn{position:fixed;bottom:18px;right:18px;z-index:60;font-size:20px;width:48px;height:48px;
+    border-radius:50%;border:3px solid var(--teal);background:var(--paper);cursor:pointer;
+    box-shadow:3px 4px 0 rgba(39,52,58,.3)}
+</style>
+</head>
+<body>
+<div id="sunfade" class="fx"></div>
+<div id="halftone" class="fx"></div>
+<div id="grain" class="fx"></div>
+<div id="vignette" class="fx"></div>
+<div id="hitflash" class="fx"></div>
+
+<div id="hud">
+  <div id="scoreCard"><div class="lbl">SCORE</div><div id="score">0</div></div>
+  <div id="lives">🌺🌺🌺</div>
+  <div id="toast"></div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="poster-frame">
+    <div class="stamp">AIR&nbsp;MAIL<br>PAR&nbsp;AVION</div>
+    <div class="kicker">★ TERRITORY OF HAWAII ★</div>
+    <h1>ALOHA<br>SURF</h1>
+    <div class="wavebar"></div>
+    <div class="sub">WAIKIKI BEACH &nbsp;·&nbsp; EST. 1962</div>
+    <button class="btn" id="startBtn">▶&nbsp; HANG TEN · 开始冲浪</button>
+    <div class="controls">← → / A D 转向 · SPACE 跳跃 · 空中再按 SPACE 后空翻<br>
+      收集扶桑花 🌺 躲开礁石与浮标</div>
+  </div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="poster-frame">
+    <div class="stamp">RETURN<br>TO&nbsp;SENDER</div>
+    <h1>WIPEOUT!</h1>
+    <div id="finalScore"></div>
+    <div id="bestScore"></div>
+    <button class="btn" id="retryBtn">⟲&nbsp; ONE MORE WAVE</button>
+  </div>
+</div>
+
+<button id="muteBtn">🔊</button>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   ALOHA SURF — a mid-century-poster styled 3D surfing game
+   ============================================================ */
+
+const PAL = {
+  cream:0xfdf3da, paper:0xf7e8c8, fog:0xffe6bd,
+  deep:0x0d5c63, mid:0x1f8a8c, shallow:0x5fc4b8, foam:0xfdf6e3,
+  coral:0xff6b4a, sun:0xffb648, ink:0x27343a, dusk:0x9c6380,
+  skin:0xe8a06b, hair:0x3a2a20, board:0xf04e3e, stripe:0xfdf3da,
+};
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(PAL.fog, 40, 300);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 900);
+camera.position.set(0, 7, 14);
+
+// toon gradient map (3 hard steps = silkscreen shading)
+const gradTex = new THREE.DataTexture(new Uint8Array([90,170,255]), 3, 1, THREE.RedFormat);
+gradTex.minFilter = gradTex.magFilter = THREE.NearestFilter;
+gradTex.needsUpdate = true;
+const toon = (color)=> new THREE.MeshToonMaterial({color, gradientMap:gradTex});
+
+scene.add(new THREE.HemisphereLight(0xffe8c0, 0x2b9d8f, 0.95));
+const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.25);
+dirLight.position.set(18, 32, 8);
+scene.add(dirLight);
+
+// ---------- sky dome: hard sunset bands ----------
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  vertexShader:`varying vec3 vP; void main(){ vP=position;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`varying vec3 vP;
+    void main(){
+      float y = normalize(vP).y;
+      vec3 c = vec3(1.000,0.953,0.839);
+      if (y>0.020) c = vec3(1.000,0.886,0.659);
+      if (y>0.070) c = vec3(1.000,0.753,0.471);
+      if (y>0.140) c = vec3(1.000,0.580,0.380);
+      if (y>0.220) c = vec3(0.878,0.478,0.416);
+      if (y>0.330) c = vec3(0.612,0.388,0.502);
+      if (y>0.470) c = vec3(0.243,0.435,0.490);
+      gl_FragColor = vec4(c,1.0);
+    }`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(420, 32, 24), skyMat));
+
+// ---------- retro striped sun ----------
+const sunMat = new THREE.ShaderMaterial({
+  fog:false,
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`varying vec2 vUv;
+    void main(){
+      vec2 c = vUv - 0.5;
+      if (length(c) > 0.5) discard;
+      if (c.y < -0.02) {
+        float b = fract(-c.y * 11.0);
+        if (b < 0.16 - c.y * 1.1) discard;
+      }
+      vec3 col = mix(vec3(1.0,0.55,0.30), vec3(1.0,0.86,0.46), vUv.y);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const sun = new THREE.Mesh(new THREE.CircleGeometry(0.5, 64), sunMat);
+sun.scale.setScalar(46);
+sun.position.set(18, 27, -262);
+scene.add(sun);
+
+// ---------- island silhouettes (flat poster cut-outs) ----------
+function flatShape(points, color, x, y, z, s=1){
+  const sh = new THREE.Shape();
+  sh.moveTo(points[0][0], points[0][1]);
+  for (let i=1;i<points.length;i++) sh.lineTo(points[i][0], points[i][1]);
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh),
+    new THREE.MeshBasicMaterial({color, fog:true}));
+  m.position.set(x,y,z); m.scale.setScalar(s);
+  scene.add(m); return m;
+}
+// Diamond Head profile
+flatShape([[0,0],[9,4.5],[15,10],[21,11.5],[26,9],[33,10],[40,4],[52,0]],
+  0xb06d72, -85, -0.5, -240, 1.9);
+// low hill right
+flatShape([[0,0],[8,3.2],[18,5.2],[30,2.4],[38,0]], 0x3e6f7d, 52, -0.5, -252, 2.1);
+
+// ---------- closer islet with palm trees ----------
+const islet = new THREE.Group();
+const mound = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), toon(0x2f5e54));
+mound.scale.set(1.6, 0.5, 1); mound.position.y = -1.2;
+islet.add(mound);
+function palm(px, pz, h, lean){
+  const g = new THREE.Group();
+  const segs = 4;
+  for (let i=0;i<segs;i++){
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16-(i*0.02), 0.2-(i*0.02), h/segs, 6), toon(0x6b4a32));
+    t.position.set(Math.sin(lean)*i*0.5, (i+0.5)*(h/segs), 0);
+    t.rotation.z = -lean*0.8;
+    g.add(t);
+  }
+  const top = new THREE.Group();
+  top.position.set(Math.sin(lean)*segs*0.5, h+0.1, 0);
+  for (let i=0;i<6;i++){
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7),
+      new THREE.MeshToonMaterial({color:0x2e7d5b, gradientMap:gradTex, side:THREE.DoubleSide}));
+    leaf.position.x = 1.1;
+    const piv = new THREE.Group();
+    piv.add(leaf);
+    piv.rotation.y = i/6*Math.PI*2;
+    piv.rotation.z = -0.55 - Math.random()*0.25;
+    top.add(piv);
+  }
+  g.add(top);
+  g.position.set(px, 0, pz);
+  return g;
+}
+islet.add(palm(-2, 0, 5.5, 0.3), palm(2.5, -1, 4.2, -0.25), palm(0.5, 1.5, 3.4, 0.15));
+islet.position.set(-42, 0.4, -150);
+islet.scale.setScalar(1.6);
+scene.add(islet);
+
+// ---------- clouds (flat cream puffs) ----------
+const clouds = [];
+const cloudMat = new THREE.MeshBasicMaterial({color:0xfff6e0, fog:true});
+for (let i=0;i<5;i++){
+  const c = new THREE.Group();
+  const n = 3+Math.floor(Math.random()*2);
+  for (let j=0;j<n;j++){
+    const p = new THREE.Mesh(new THREE.SphereGeometry(3+Math.random()*2.4, 10, 8), cloudMat);
+    p.scale.y = 0.45;
+    p.position.set(j*4.4 - n*2, Math.random()*1.2, Math.random()*1.5);
+    c.add(p);
+  }
+  c.position.set(-100+Math.random()*200, 28+Math.random()*18, -200-Math.random()*60);
+  c.userData.v = 0.6+Math.random()*0.8;
+  scene.add(c); clouds.push(c);
+}
+
+// ---------- birds ----------
+const birds = [];
+const birdMat = new THREE.MeshBasicMaterial({color:0x54453a, side:THREE.DoubleSide, fog:false});
+for (let i=0;i<4;i++){
+  const b = new THREE.Group();
+  const wl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.34), birdMat);
+  const wr = wl.clone();
+  wl.position.x=-0.8; wr.position.x=0.8;
+  b.add(wl, wr); b.userData={wl,wr,ph:Math.random()*9};
+  b.position.set(-60+Math.random()*120, 22+Math.random()*14, -170-Math.random()*40);
+  b.scale.setScalar(1.4);
+  scene.add(b); birds.push(b);
+}
+
+// ---------- ocean ----------
+const oceanUniforms = {
+  uTime:{value:0}, uScroll:{value:0},
+  uDeep:{value:new THREE.Color(PAL.deep)}, uMid:{value:new THREE.Color(PAL.mid)},
+  uShallow:{value:new THREE.Color(PAL.shallow)}, uFoam:{value:new THREE.Color(PAL.foam)},
+  uFogColor:{value:new THREE.Color(PAL.fog)}, uGlint:{value:new THREE.Color(0xffa45e)},
+};
+const oceanGeo = new THREE.PlaneGeometry(260, 380, 130, 190);
+oceanGeo.rotateX(-Math.PI/2);
+const ocean = new THREE.Mesh(oceanGeo, new THREE.ShaderMaterial({
+  uniforms: oceanUniforms, fog:false,
+  vertexShader:`
+    uniform float uTime, uScroll;
+    varying float vH; varying vec3 vWorld; varying float vDist;
+    float waveH(float x, float z){
+      float zz = z - uScroll;
+      return sin(x*0.15 + uTime*0.9)*0.7
+           + sin(zz*0.18 + uTime*1.4)*0.9
+           + sin((x+zz)*0.09 + uTime*0.6)*0.5
+           + sin((x*0.5-zz)*0.25 + uTime*2.0)*0.15;
+    }
+    void main(){
+      vec3 p = position;
+      p.y = waveH(p.x, p.z);
+      vH = p.y; vWorld = p;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vDist = -mv.z;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader:`
+    uniform float uTime;
+    uniform vec3 uDeep,uMid,uShallow,uFoam,uFogColor,uGlint;
+    varying float vH; varying vec3 vWorld; varying float vDist;
+    void main(){
+      float h = vH;
+      vec3 col = uDeep;
+      col = mix(col, uMid,     step(-0.55, h));
+      col = mix(col, uShallow, step( 0.70, h));
+      col = mix(col, uFoam,    step( 1.62, h));
+      // flecks of foam just under the crests
+      float fleck = step(1.25,h)*step(h,1.62)
+        * step(0.62, fract(vWorld.x*0.9 + vWorld.z*1.3 + uTime*0.5));
+      col = mix(col, uFoam, fleck*0.85);
+      // sun glint lane
+      float gx = smoothstep(30.0, 4.0, abs(vWorld.x - 18.0));
+      float gz = smoothstep(-110.0, -230.0, vWorld.z);
+      float gl = step(0.55, fract(vWorld.z*0.35 + uTime*1.6)) * gx * gz;
+      col = mix(col, uGlint, gl*0.6);
+      float fogF = smoothstep(60.0, 295.0, vDist);
+      col = mix(col, uFogColor, fogF);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+}));
+ocean.position.z = -130;
+scene.add(ocean);
+
+// JS twin of the shader wave (for placing things on the water)
+function waveHeight(x, z, t, scroll){
+  const zz = (z + 130) - scroll;   // ocean mesh is offset -130 in z
+  return Math.sin(x*0.15 + t*0.9)*0.7
+       + Math.sin(zz*0.18 + t*1.4)*0.9
+       + Math.sin((x+zz)*0.09 + t*0.6)*0.5
+       + Math.sin((x*0.5-zz)*0.25 + t*2.0)*0.15;
+}
+
+// ---------- the surfer ----------
+function buildSurfer(){
+  const g = new THREE.Group();
+  // board
+  const board = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 2.9, 6, 12), toon(PAL.board));
+  deck.rotation.x = Math.PI/2;
+  deck.scale.set(1, 1, 0.18);   // capsule axis now along z after rotation; flatten vertically
+  board.add(deck);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 3.3), toon(PAL.stripe));
+  stripe.position.y = 0.09;
+  board.add(stripe);
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 4), toon(PAL.ink));
+  fin.position.set(0, -0.2, 1.45); fin.rotation.x = -0.5;
+  board.add(fin);
+  g.add(board);
+
+  // little dude
+  const dude = new THREE.Group();
+  const mkBox=(w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d), toon(c));
+  // legs (surf stance: front foot forward)
+  const legF = mkBox(0.17,0.5,0.17, PAL.skin); legF.position.set(-0.12,0.36,-0.42); legF.rotation.x=0.18;
+  const legB = mkBox(0.17,0.5,0.17, PAL.skin); legB.position.set(0.14,0.36,0.46); legB.rotation.x=-0.22;
+  // red shorts
+  const shorts = mkBox(0.5,0.28,0.42, PAL.board); shorts.position.y=0.66;
+  // torso (cream tee)
+  const torso = mkBox(0.52,0.55,0.32, PAL.cream); torso.position.y=1.02; torso.rotation.x=0.12;
+  // arms out for balance
+  const armL = mkBox(0.6,0.13,0.13, PAL.skin); armL.position.set(-0.5,1.16,-0.05); armL.rotation.z=0.35;
+  const armR = mkBox(0.6,0.13,0.13, PAL.skin); armR.position.set(0.5,1.1,0.1); armR.rotation.z=-0.5; armR.rotation.y=0.4;
+  // head + hair
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24,14,12), toon(PAL.skin)); head.position.y=1.5;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25,14,10,0,Math.PI*2,0,Math.PI*0.55), toon(PAL.hair));
+  hair.position.y=1.54; hair.rotation.x=-0.15;
+  dude.add(legF,legB,shorts,torso,armL,armR,head,hair);
+  dude.position.y = 0.08;
+  dude.rotation.y = -0.25;
+  g.add(dude);
+  g.userData = {board, dude, armL, armR};
+  return g;
+}
+const player = buildSurfer();
+scene.add(player);
+const PLAYER_Z = 4;
+
+// ---------- particles (spray / petals) ----------
+const particles = [];
+for (let i=0;i<48;i++){
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0),
+    new THREE.MeshBasicMaterial({color:0xffffff, fog:true}));
+  m.visible = false;
+  scene.add(m);
+  particles.push({m, vel:new THREE.Vector3(), life:0});
+}
+let pIdx = 0;
+function spawnParticle(x,y,z, vx,vy,vz, color, size=1){
+  const p = particles[pIdx]; pIdx = (pIdx+1)%particles.length;
+  p.m.visible = true;
+  p.m.position.set(x,y,z);
+  p.m.material.color.set(color);
+  p.m.scale.setScalar(size);
+  p.vel.set(vx,vy,vz);
+  p.life = 0.7 + Math.random()*0.3;
+  p.size = size;
+}
+function updateParticles(dt){
+  for (const p of particles){
+    if (!p.m.visible) continue;
+    p.life -= dt;
+    if (p.life <= 0){ p.m.visible = false; continue; }
+    p.m.position.addScaledVector(p.vel, dt);
+    p.vel.y -= 22*dt;
+    p.m.scale.setScalar(Math.max(0.01, p.size*p.life));
+  }
+}
+
+// ---------- collectibles & obstacles ----------
+function buildFlower(){
+  const g = new THREE.Group();
+  for (let i=0;i<5;i++){
+    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.34,10,8), toon(PAL.coral));
+    petal.scale.set(1,1,0.32);
+    const a = i/5*Math.PI*2;
+    petal.position.set(Math.cos(a)*0.4, Math.sin(a)*0.4, 0);
+    g.add(petal);
+  }
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.2,10,8), toon(PAL.sun));
+  core.position.z = 0.12;
+  g.add(core);
+  g.scale.setScalar(0.9);
+  return g;
+}
+function buildRock(){
+  const g = new THREE.Group();
+  const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0,0), toon(0x6b5b73));
+  const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6,0), toon(0x57495f));
+  r1.rotation.set(0.4,0.8,0.2); r1.position.y = 0.25;
+  r2.position.set(0.8,0.1,0.3); r2.rotation.set(1,0.3,0.7);
+  const foam = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.16, 8, 20), toon(PAL.foam));
+  foam.rotation.x = Math.PI/2; foam.position.y = -0.1; foam.scale.y = 1;
+  g.add(r1,r2,foam);
+  return g;
+}
+function buildBuoy(){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 10), toon(PAL.board));
+  base.position.y = 0.5;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.6,0.3,10), toon(PAL.cream));
+  band.position.y = 0.75;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8), toon(PAL.ink));
+  knob.position.y = 1.3;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.9,6), toon(PAL.ink));
+  pole.position.y = 1.7;
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.34),
+    new THREE.MeshToonMaterial({color:PAL.sun, gradientMap:gradTex, side:THREE.DoubleSide}));
+  flag.position.set(0.3, 2.0, 0);
+  g.add(base,band,knob,pole,flag);
+  g.userData.flag = flag;
+  return g;
+}
+
+const items = [];   // {mesh, kind:'flower'|'rock'|'buoy', x, z, dead}
+function spawnItem(kind, x, z){
+  const mesh = kind==='flower' ? buildFlower() : kind==='rock' ? buildRock() : buildBuoy();
+  mesh.position.set(x, 0, z);
+  scene.add(mesh);
+  items.push({mesh, kind, x, z, dead:false, ph:Math.random()*9});
+}
+
+// ---------- floating score labels ----------
+const floaters = [];
+for (let i=0;i<8;i++){
+  const el = document.createElement('div');
+  el.className = 'floater';
+  document.body.appendChild(el);
+  floaters.push({el, t:-1, pos:new THREE.Vector3()});
+}
+let fIdx = 0;
+function floatText(txt, worldPos){
+  const f = floaters[fIdx]; fIdx = (fIdx+1)%floaters.length;
+  f.el.textContent = txt;
+  f.t = 0;
+  f.pos.copy(worldPos);
+}
+const _v = new THREE.Vector3();
+function updateFloaters(dt){
+  for (const f of floaters){
+    if (f.t < 0) continue;
+    f.t += dt;
+    if (f.t > 0.9){ f.t = -1; f.el.style.opacity = 0; continue; }
+    _v.copy(f.pos); _v.y += f.t*2.2;
+    _v.project(camera);
+    f.el.style.left = ((_v.x*0.5+0.5)*innerWidth - 30) + 'px';
+    f.el.style.top  = ((-_v.y*0.5+0.5)*innerHeight) + 'px';
+    f.el.style.opacity = f.t < 0.7 ? 1 : (0.9-f.t)/0.2;
+  }
+}
+
+// ---------- audio ----------
+let AC = null, masterGain = null, musicOn = true, noiseBuf = null;
+function initAudio(){
+  if (AC) return;
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  masterGain = AC.createGain(); masterGain.gain.value = 0.5;
+  masterGain.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate*0.5, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  startMusic();
+}
+function tone(freq, dur, type='sine', vol=0.18, slideTo=null, when=0){
+  if (!AC) return;
+  const t0 = AC.currentTime + when;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t0); o.stop(t0+dur+0.05);
+}
+function splashSound(vol=0.25){
+  if (!AC) return;
+  const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+0.3);
+  s.connect(f); f.connect(g); g.connect(masterGain);
+  s.start();
+}
+// tiny exotica-flavoured loop
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.5];
+const BASS  = [130.81, 110.00, 87.31, 98.00]; // C A F G
+let musicTimer = null, step = 0;
+function startMusic(){
+  if (musicTimer) return;
+  musicTimer = setInterval(()=>{
+    if (!musicOn || !AC) return;
+    const bar = Math.floor(step/8)%4;
+    if (step%8===0) tone(BASS[bar], 0.5, 'triangle', 0.10);
+    if (step%2===0 && Math.random()<0.75){
+      const n = PENTA[Math.floor(Math.random()*PENTA.length)];
+      tone(n, 0.22, 'triangle', 0.055);
+      if (Math.random()<0.3) tone(n*1.5, 0.18, 'sine', 0.03, null, 0.06);
+    }
+    step++;
+  }, 250);
+}
+
+// ---------- input ----------
+const keys = {left:false, right:false};
+let jumpQueued = false, flipQueued = false;
+addEventListener('keydown', e=>{
+  if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
+  if (['ArrowRight','KeyD'].includes(e.code)) keys.right = true;
+  if (e.code==='Space'){
+    e.preventDefault();
+    if (state==='play'){
+      if (G.grounded) jumpQueued = true;
+      else flipQueued = true;
+    } else if (state==='title') startGame();
+  }
+});
+addEventListener('keyup', e=>{
+  if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = false;
+  if (['ArrowRight','KeyD'].includes(e.code)) keys.right = false;
+});
+// touch: drag to steer, tap to jump
+let touchX = null, touchMoved = false;
+addEventListener('pointerdown', e=>{ touchX = e.clientX; touchMoved = false; });
+addEventListener('pointermove', e=>{
+  if (touchX===null || state!=='play') return;
+  const dx = e.clientX - touchX;
+  if (Math.abs(dx) > 6) touchMoved = true;
+  G.touchSteer = THREE.MathUtils.clamp(dx/80, -1, 1);
+});
+addEventListener('pointerup', ()=>{
+  if (state==='play' && !touchMoved){
+    if (G.grounded) jumpQueued = true; else flipQueued = true;
+  }
+  touchX = null; G.touchSteer = 0;
+});
+
+// ---------- game state ----------
+const $ = id=>document.getElementById(id);
+let state = 'title';
+const G = {};
+function resetGame(){
+  Object.assign(G, {
+    x:0, steer:0, touchSteer:0, speed:16, scroll:0,
+    jumpY:0, vy:0, grounded:true, flipping:false, flipA:0,
+    score:0, lives:3, combo:0, comboT:0,
+    spawnT:1, invuln:0, shake:0, dist:0, overT:0,
+  });
+  for (const it of items) scene.remove(it.mesh);
+  items.length = 0;
+  $('score').textContent = '0';
+  $('lives').textContent = '🌺🌺🌺';
+}
+resetGame();
+
+function startGame(){
+  initAudio();
+  if (AC && AC.state==='suspended') AC.resume();
+  resetGame();
+  state = 'play';
+  $('title').classList.add('hidden');
+  $('over').classList.add('hidden');
+  $('hud').classList.add('on');
+  tone(523,0.12,'triangle',0.2); tone(784,0.18,'triangle',0.2,null,0.1);
+}
+$('startBtn').addEventListener('click', startGame);
+$('retryBtn').addEventListener('click', startGame);
+$('muteBtn').addEventListener('click', ()=>{
+  musicOn = !musicOn;
+  if (masterGain) masterGain.gain.value = musicOn ? 0.5 : 0;
+  $('muteBtn').textContent = musicOn ? '🔊' : '🔇';
+});
+
+function toast(txt){
+  const el = $('toast');
+  el.textContent = txt;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+function addScore(n){
+  G.score += n;
+  $('score').textContent = Math.floor(G.score);
+}
+function gameOver(){
+  state = 'over';
+  $('hud').classList.remove('on');
+  const best = Math.max(Math.floor(G.score), +(localStorage.getItem('alohaBest')||0));
+  localStorage.setItem('alohaBest', best);
+  $('finalScore').textContent = Math.floor(G.score) + ' PTS';
+  $('bestScore').textContent = '★ BEST ' + best + ' ★';
+  $('over').classList.remove('hidden');
+  tone(220,0.4,'sawtooth',0.15,110);
+  tone(160,0.6,'sawtooth',0.12,80,0.2);
+}
+
+// ---------- spawning ----------
+function doSpawn(){
+  const z = -230;
+  if (Math.random() < 0.62){
+    // a line / arc of flowers
+    const n = 3 + Math.floor(Math.random()*3);
+    const x0 = -12 + Math.random()*24;
+    const drift = (Math.random()-0.5)*3;
+    for (let i=0;i<n;i++)
+      spawnItem('flower', THREE.MathUtils.clamp(x0 + drift*i, -13, 13), z - i*5);
+  } else {
+    spawnItem(Math.random()<0.55 ? 'rock' : 'buoy', -13 + Math.random()*26, z);
+  }
+}
+
+// ---------- main loop ----------
+const clock = new THREE.Clock();
+let elapsed = 0;
+
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  const t = elapsed;
+
+  // --- world motion ---
+  const speed = state==='play' ? G.speed : 7;
+  G.scroll += speed*dt;
+  oceanUniforms.uTime.value = t;
+  oceanUniforms.uScroll.value = G.scroll;
+
+  // --- difficulty ramp ---
+  if (state==='play'){
+    G.speed = Math.min(38, G.speed + dt*0.30);
+    G.dist += speed*dt;
+    addScore(speed*dt*0.45);
+    G.spawnT -= dt;
+    if (G.spawnT <= 0){
+      doSpawn();
+      G.spawnT = THREE.MathUtils.clamp(14/G.speed, 0.42, 0.95) * (0.7+Math.random()*0.6);
+    }
+  }
+
+  // --- steering ---
+  let targetSteer = 0;
+  if (state==='play'){
+    targetSteer = (keys.left?-1:0) + (keys.right?1:0) + G.touchSteer;
+    targetSteer = THREE.MathUtils.clamp(targetSteer, -1, 1);
+  } else {
+    targetSteer = Math.sin(t*0.5)*0.45; // attract mode sway
+  }
+  G.steer += (targetSteer - G.steer) * Math.min(1, dt*7);
+  G.x = THREE.MathUtils.clamp(G.x + G.steer*20*dt, -13, 13);
+
+  // --- jump / flip ---
+  if (jumpQueued){ jumpQueued=false;
+    if (G.grounded){ G.vy = 10.5; G.grounded=false; tone(330,0.2,'sine',0.15,720); }
+  }
+  if (flipQueued){ flipQueued=false;
+    if (!G.grounded && !G.flipping){ G.flipping=true; G.flipA=0; tone(440,0.3,'sine',0.12,990); }
+  }
+  if (!G.grounded){
+    G.vy -= 26*dt;
+    G.jumpY += G.vy*dt;
+    if (G.flipping){
+      G.flipA = Math.min(Math.PI*2, G.flipA + dt*9);
+    }
+    if (G.jumpY <= 0){
+      G.jumpY = 0; G.grounded = true;
+      splashSound();
+      for (let i=0;i<8;i++)
+        spawnParticle(G.x+(Math.random()-0.5)*1.5, player.position.y, PLAYER_Z+(Math.random()-0.5)*1.5,
+          (Math.random()-0.5)*6, 3+Math.random()*4, (Math.random()-0.5)*6, 0xfdf6e3, 1+Math.random());
+      if (G.flipping && G.flipA > Math.PI*1.8){
+        addScore(250); toast('FLIP! +250');
+        tone(660,0.15,'triangle',0.2); tone(880,0.15,'triangle',0.2,null,0.08); tone(1320,0.2,'triangle',0.2,null,0.16);
+      }
+      G.flipping = false; G.flipA = 0;
+    }
+  }
+
+  // --- player on the wave ---
+  const wy = waveHeight(G.x, PLAYER_Z, t, G.scroll);
+  const slopeX = (waveHeight(G.x+1, PLAYER_Z, t, G.scroll) - waveHeight(G.x-1, PLAYER_Z, t, G.scroll)) / 2;
+  const slopeZ = (waveHeight(G.x, PLAYER_Z+1, t, G.scroll) - waveHeight(G.x, PLAYER_Z-1, t, G.scroll)) / 2;
+  player.position.set(G.x, wy + 0.25 + G.jumpY, PLAYER_Z);
+  player.rotation.z = -G.steer*0.45 - slopeX*0.25;
+  player.rotation.y = -G.steer*0.35;
+  player.rotation.x = (G.flipping ? -G.flipA : slopeZ*0.4 + (G.grounded?0:-0.18));
+  // idle arm wobble
+  player.userData.armL.rotation.z = 0.35 + Math.sin(t*3.1)*0.1;
+  player.userData.armR.rotation.z = -0.5 + Math.sin(t*2.7+1)*0.12;
+
+  // carve spray
+  if (G.grounded && state==='play' && Math.abs(G.steer)>0.25 && Math.random()<0.8){
+    const side = G.steer>0 ? -1 : 1;
+    spawnParticle(G.x + side*0.8, wy+0.1, PLAYER_Z+0.8,
+      side*(2+Math.random()*4), 3+Math.random()*3.5, 3+Math.random()*2, 0xfdf6e3, 0.8+Math.random()*0.8);
+  }
+  // small wake
+  if (G.grounded && Math.random()<0.45)
+    spawnParticle(G.x+(Math.random()-0.5)*0.5, wy, PLAYER_Z+1.6,
+      (Math.random()-0.5)*1.5, 1.5+Math.random()*2, 4+Math.random()*2, 0xeaf5ee, 0.6);
+
+  // --- items ---
+  for (const it of items){
+    if (it.dead) continue;
+    it.z += speed*dt;
+    const iy = waveHeight(it.x, it.z, t, G.scroll);
+    if (it.kind==='flower'){
+      it.mesh.position.set(it.x, iy + 1.15 + Math.sin(t*2.5+it.ph)*0.18, it.z);
+      it.mesh.rotation.z = t*1.6 + it.ph;
+    } else {
+      it.mesh.position.set(it.x, iy - 0.05, it.z);
+      it.mesh.rotation.z = Math.sin(t*1.2+it.ph)*0.12;
+      it.mesh.rotation.x = Math.sin(t*0.9+it.ph)*0.1;
+      if (it.mesh.userData.flag) it.mesh.userData.flag.rotation.y = Math.sin(t*4+it.ph)*0.4;
+    }
+    if (it.z > 16){ it.dead = true; scene.remove(it.mesh); continue; }
+
+    if (state!=='play') continue;
+    const dx = Math.abs(it.x - G.x), dz = Math.abs(it.z - PLAYER_Z);
+    if (it.kind==='flower'){
+      if (dx < 1.7 && dz < 2.0 && G.jumpY < 2.2){
+        it.dead = true; scene.remove(it.mesh);
+        G.combo = (G.comboT > 0) ? G.combo+1 : 1;
+        G.comboT = 2;
+        const pts = 100;
+        addScore(pts);
+        floatText('+'+pts, it.mesh.position);
+        if (G.combo>1 && G.combo%5===0) toast(G.combo+' LEI COMBO!');
+        tone(660*Math.pow(1.06, Math.min(G.combo,10)), 0.14, 'triangle', 0.18);
+        tone(990*Math.pow(1.06, Math.min(G.combo,10)), 0.12, 'sine', 0.1, null, 0.05);
+        for (let i=0;i<7;i++)
+          spawnParticle(it.x, it.mesh.position.y, it.z,
+            (Math.random()-0.5)*7, 2+Math.random()*5, (Math.random()-0.5)*7,
+            Math.random()<0.5?PAL.coral:PAL.sun, 0.9);
+      }
+    } else if (G.invuln<=0 && dx < 1.8 && dz < 2.2 && G.jumpY < 1.1){
+      it.dead = true; scene.remove(it.mesh);
+      G.lives--; G.combo = 0;
+      $('lives').textContent = '🌺'.repeat(Math.max(0,G.lives));
+      G.invuln = 1.8; G.shake = 0.7;
+      $('hitflash').style.opacity = 1;
+      setTimeout(()=>$('hitflash').style.opacity = 0, 180);
+      splashSound(0.4);
+      tone(120,0.35,'sawtooth',0.2,60);
+      for (let i=0;i<14;i++)
+        spawnParticle(it.x, it.mesh.position.y+0.5, it.z,
+          (Math.random()-0.5)*9, 3+Math.random()*6, (Math.random()-0.5)*9, 0xfdf6e3, 1.2);
+      if (G.lives<=0) gameOver();
+      else toast('OUCH!');
+    }
+  }
+  for (let i=items.length-1;i>=0;i--) if (items[i].dead) items.splice(i,1);
+
+  if (G.comboT > 0) G.comboT -= dt;
+  if (G.invuln > 0){
+    G.invuln -= dt;
+    player.visible = (Math.floor(t*14)%2===0);
+  } else player.visible = true;
+
+  // --- ambient bits ---
+  for (const c of clouds){
+    c.position.x += c.userData.v*dt;
+    if (c.position.x > 130) c.position.x = -130;
+  }
+  for (const b of birds){
+    const u = b.userData;
+    const flap = Math.sin(t*7 + u.ph)*0.55;
+    u.wl.rotation.y = 0; u.wl.rotation.z = flap;
+    u.wr.rotation.z = -flap;
+    b.position.x += 2.2*dt;
+    if (b.position.x > 90) b.position.x = -90;
+  }
+
+  // --- camera ---
+  if (G.shake > 0) G.shake -= dt;
+  const shk = Math.max(0, G.shake);
+  camera.position.x += ((G.x*0.5) - camera.position.x) * Math.min(1, dt*4);
+  camera.position.y = 7 + Math.sin(t*0.8)*0.15 + (Math.random()-0.5)*shk*0.8;
+  camera.position.z = 14;
+  camera.lookAt(G.x*0.65 + (Math.random()-0.5)*shk*2, 1.2, -30);
+
+  updateParticles(dt);
+  updateFloaters(dt);
+  renderer.render(scene, camera);
+}
+tick();
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
